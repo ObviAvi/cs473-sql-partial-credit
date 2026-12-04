@@ -1,0 +1,18 @@
+# Purdue GenAI API key; ships in the submission ZIP only if Approach 6 uses GenAI, never committed
+credentials.py
+
+# Created by local_environment/create_environment.py when run from this folder
+.part2-venv/
+local_assets/
+
+# Local checker / validation outputs
+.part2-validation/
+
+__pycache__/
+*.pyc
+
+submission.zip
+
+# Starter packages are kept extracted in demo_submission/ and local_environment/
+demo_submission.zip
+local_environment.zip
