@@ -1,0 +1,62 @@
+{
+  "config": {
+    "ast": {
+      "move_weight": 1.0,
+      "norm": "sum",
+      "map": "isotonic",
+      "transform": "raw"
+    },
+    "idf": {
+      "label": "ident",
+      "norm": "max",
+      "map": "isotonic",
+      "transform": "raw"
+    },
+    "text": {
+      "unit": "token",
+      "norm": "sum",
+      "map": "linear",
+      "transform": "sqrt"
+    },
+    "tfidf": {
+      "ngram_max": 1,
+      "mask_literals": false,
+      "sublinear_tf": true,
+      "map": "isotonic",
+      "transform": "raw"
+    },
+    "groups": [
+      "dist",
+      "missing",
+      "clause_ins_rem",
+      "size"
+    ],
+    "model": "rf",
+    "min_leaf": 2,
+    "max_features": 0.33,
+    "n_trees": 300,
+    "seed": 0
+  },
+  "feature_set": "dist+missing+clause_ins_rem+size",
+  "split": "fold",
+  "fold_rmse_mean": 16.12233406903724,
+  "fold_rmse_std": 0.8858851451997911,
+  "fold_rmse": [
+    15.798762283366903,
+    14.616696092516046,
+    17.27176037021097,
+    16.46872336974414,
+    16.45572822934814
+  ],
+  "oof_rmse": 16.139961605737742,
+  "oof_mae": 12.255456868905094,
+  "oof_pearson": 0.660814434503194,
+  "oof_under": 95,
+  "oof_over": 79,
+  "oof_n": 174,
+  "rmse_instacart_stu": 17.864600432960735,
+  "rmse_spy": 14.387787485484974,
+  "seconds": 1.9897854328155518,
+  "gfold_rmse_mean": 16.525597574980274,
+  "gfold_oof_rmse": 16.571299838201597
+}

@@ -1,0 +1,30 @@
+{
+  "config": {
+    "ngram_max": 1,
+    "mask_literals": false,
+    "sublinear_tf": true,
+    "map": "isotonic",
+    "transform": "raw"
+  },
+  "split": "fold",
+  "fold_rmse_mean": 19.242216267290495,
+  "fold_rmse_std": 1.6856054589046334,
+  "fold_rmse": [
+    16.042432396023514,
+    19.553682144640298,
+    19.371381288356076,
+    20.467593477766126,
+    20.77599202966647
+  ],
+  "oof_rmse": 19.31558484256964,
+  "oof_mae": 14.89235821412658,
+  "oof_pearson": 0.4389128764106668,
+  "oof_under": 99,
+  "oof_over": 75,
+  "oof_n": 174,
+  "rmse_instacart_stu": 21.559541324670146,
+  "rmse_spy": 17.012738944628364,
+  "seconds": 0.22220540046691895,
+  "gfold_rmse_mean": 19.414899880897103,
+  "gfold_oof_rmse": 19.505038667390323
+}
