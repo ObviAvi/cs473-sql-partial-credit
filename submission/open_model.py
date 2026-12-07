@@ -1,5 +1,5 @@
 """Approach 6 (open approach): random forest (or ridge) on AST, clause and text
-features, optionally plus a zero-shot LLM estimate (HybridModel).
+features.
 
 Features per (q, r) pair, grouped so RQ3 can compare feature sets:
   dist        sqrt of the four distances of Approaches 1A, 1B, 2 and 3
@@ -11,7 +11,6 @@ Features per (q, r) pair, grouped so RQ3 can compare feature sets:
   db          1 for the spy database, 0 otherwise
   missing     fraction of r's tokens / AST nodes absent from q, and the reverse
   clause_ins_rem  1 if an Insert / Remove edit falls in that clause
-  llm         zero-shot LLM grade (llm_grader.py)
 
 cfg["model"] "rf": random forest; "ridge": ridge on standardised features.
 Predictions are clipped to [0, 100]. Every feature is a named quantity, so
@@ -25,7 +24,6 @@ from __future__ import annotations
 
 from collections import Counter
 import math
-import time
 
 import numpy as np
 
@@ -44,9 +42,15 @@ FEATURE_GROUPS = {
     "clause_ins_rem": [f"ins_{c}" for c in CLAUSES] + [f"rem_{c}" for c in CLAUSES],
     # missing/extra token mass weighted by the training IDF of each token
     "missing_idf": ["idf_missing_frac", "idf_extra_frac"],
-    # zero-shot LLM estimate (llm_grader.py), supplied in row["_llm"]
-    "llm": ["llm_grade"],
+    # question difficulty: training mean grade of the same question, shrunk
+    # toward its homework's mean (cfg["q_shrink"] pseudo-rows); unseen
+    # questions get the homework mean, unseen homeworks the overall mean
+    "qprior": ["q_prior", "q_seen"],
 }
+
+
+def _qkey(row) -> str:
+    return f"{row.get('hw_num', '')}:{row.get('question_number', '')}"
 
 
 def clause_counts(edits) -> Counter:
@@ -74,11 +78,9 @@ class OpenModel:
             }
         X = np.zeros((len(rows), len(self.names)))
         ok = np.ones(len(rows), dtype=bool)
-        need_llm = "llm" in self.cfg["groups"]
         for i, row in enumerate(rows):
             p = parsed_pair(row["q"], row["r"])
-            llm = float(row.get("_llm", np.nan))
-            if p is None or (need_llm and not np.isfinite(llm)):
+            if p is None:
                 ok[i] = False
                 continue
             qt, rt, edits = p
@@ -98,8 +100,9 @@ class OpenModel:
                 "rem_frac": len(rem) / len(nodes(qt)),
                 "idf_missing_frac": self._idf_mass(tr - tq) / max(1e-9, self._idf_mass(tr)),
                 "idf_extra_frac": self._idf_mass(tq - tr) / max(1e-9, self._idf_mass(tq)),
-                "llm_grade": llm,
             }
+            if "qprior" in self.cfg["groups"]:
+                f["q_prior"], f["q_seen"] = self._qprior(row)
             for c in CLAUSES:
                 f[f"any_{c}"] = float(cc[c] > 0)
                 f[f"n_{c}"] = math.log1p(cc[c])
@@ -110,6 +113,25 @@ class OpenModel:
                     f[k] = math.sqrt(max(d[k][i], 0.0))
             X[i] = [f[n] for n in self.names]
         return X, ok
+
+    def _fit_qprior(self, rows, y):
+        self._q, self._hw = {}, {}
+        for r, g in zip(rows, y):
+            for table, key in ((self._q, _qkey(r)), (self._hw, str(r.get("hw_num", "")))):
+                s, n = table.get(key, (0.0, 0))
+                table[key] = (s + g, n + 1)
+        self._gmean = float(np.mean(y))
+
+    def _qprior(self, row) -> tuple[float, float]:
+        """Shrunk question mean; a training row's own grade (row["_own"]) is
+        left out so the feature never contains the target."""
+        own = row.get("_own")
+        drop = lambda sn: (sn[0] - own, sn[1] - 1) if own is not None else sn
+        hs, hn = drop(self._hw.get(str(row.get("hw_num", "")), (0.0, 0)))
+        hw_mean = hs / hn if hn > 0 else self._gmean
+        qs, qn = drop(self._q.get(_qkey(row), (0.0, 0)))
+        k = self.cfg.get("q_shrink", 2.0)
+        return (qs + k * hw_mean) / (qn + k), float(qn > 0)
 
     def _idf_mass(self, counts: Counter) -> float:
         """Sum of count * idf over tokens; idf from the fitted TF-IDF vectorizer,
@@ -130,7 +152,11 @@ class OpenModel:
         self.text = TextEdit(self.cfg["text"])
         self.tfidf = TfidfSim(self.cfg["tfidf"])
         self.tfidf._fit_repr(qs, rs)
-        X, ok = self._features(rows)
+        if "qprior" in self.cfg["groups"]:
+            self._fit_qprior(rows, y)
+            X, ok = self._features([dict(r, _own=g) for r, g in zip(rows, y)])
+        else:
+            X, ok = self._features(rows)
         self.mu_, self.sd_ = X[ok].mean(axis=0), X[ok].std(axis=0)
         self.sd_[self.sd_ == 0] = 1.0
         Z = (X[ok] - self.mu_) / self.sd_
@@ -196,59 +222,3 @@ class OpenModel:
         n = len(self.rf_.estimators_)
         return base / n, contrib / n
 
-
-class HybridModel:
-    """Approach 6 at grading time: forest with the LLM feature where an LLM
-    grade is available, forest without it everywhere else.
-
-    llm_model "a+b": the feature is the mean of the models' grades (single runs
-    are noisy; the mean is steadier), available only where every model replied.
-    Models are asked one after another, each with an equal share of the budget
-    and of the time window.
-
-    The LLMs are asked only when config["genai_enabled"] is not False and an API
-    key is present; together they get at most config["api_max_requests"] -
-    CALL_MARGIN requests, start none after LLM_START_DEADLINE and drop replies
-    after LLM_HARD_DEADLINE (seconds from load_model; the grading run has
-    2,280 s in total and Approaches 1-3 take seconds).
-    """
-
-    CALL_MARGIN = 5
-    LLM_START_DEADLINE = 25 * 60
-    LLM_HARD_DEADLINE = 30 * 60
-
-    def __init__(self, with_llm: OpenModel, without_llm: OpenModel, llm_model: str):
-        self.with_llm, self.without_llm, self.llm_model = with_llm, without_llm, llm_model
-
-    def attach(self, config: dict, api_key: str | None):
-        self._config, self._api_key = config or {}, api_key
-        self._t0 = time.time()
-        return self
-
-    def llm_grades(self, rows) -> np.ndarray:
-        cfg = getattr(self, "_config", {})
-        if not getattr(self, "_api_key", None) or cfg.get("genai_enabled", True) is False:
-            return np.full(len(rows), np.nan)
-        import llm_grader
-        models = self.llm_model.split("+")
-        budget = (int(cfg.get("api_max_requests", 150)) - self.CALL_MARGIN) // len(models)
-        grades = []
-        for k, m in enumerate(models, 1):
-            share = k / len(models)
-            grades.append(llm_grader.grade(
-                rows, self._api_key, budget, deadline=self._t0 + share * self.LLM_START_DEADLINE,
-                hard_deadline=self._t0 + share * self.LLM_HARD_DEADLINE, model=m))
-        return np.mean(grades, axis=0)  # NaN unless every model graded the pair
-
-    def predict_scores(self, rows, llm=None) -> np.ndarray:
-        """llm: precomputed LLM grades (CV); otherwise the API is asked."""
-        llm = self.llm_grades(rows) if llm is None else np.asarray(llm, dtype=float)
-        out = self.without_llm.predict_scores(rows)
-        has = np.isfinite(llm)
-        if has.any():
-            sub = [dict(r, _llm=g) for r, g, h in zip(rows, llm, has) if h]
-            out[has] = self.with_llm.predict_scores(sub)
-        return out
-
-    def predict(self, rows, questions=None) -> list[dict]:
-        return as_predictions(rows, self.predict_scores(rows))

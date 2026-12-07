@@ -1,5 +1,4 @@
-"""Approach 6 (open approach): random forest on AST, clause and text features,
-plus a zero-shot LLM estimate where the GenAI API is available.
+"""Approach 6 (open approach): random forest on AST, clause and text features.
 
 Loads the model fitted by experiments/train_all.py; model details, the
 distance-to-grade map and the parse-failure fallback are documented in
@@ -22,11 +21,4 @@ def load_model(weights_dir, config, assets):
     path = Path(weights_dir) / "approach6.joblib" if weights_dir else None
     if path is None or not path.is_file():
         path = HERE / "weights" / "approach6.joblib"
-    model = joblib.load(path)
-    if isinstance(model, open_model.HybridModel):
-        try:
-            from credentials import API_KEY
-        except ImportError:
-            API_KEY = None
-        model.attach(config, API_KEY)
-    return model
+    return joblib.load(path)
