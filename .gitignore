@@ -12,7 +12,14 @@ __pycache__/
 *.pyc
 
 submission.zip
+brightspace_submission.zip
+presentation-recording.mov
 
 # Starter packages are kept extracted in demo_submission/ and local_environment/
 demo_submission.zip
 local_environment.zip
+
+# Local files
+.DS_Store
+.mcp.json
+message.txt
