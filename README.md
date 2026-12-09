@@ -17,7 +17,7 @@ set**.
 | 6: Random forest (open approach) | `approach6.py` | 16.14 | 17.67 |
 
 The method details, research questions and analysis are in the report,
-`report/CS473_Project_Part2_Report.docx`.
+`report/CS473_Project_Part2_Report.pdf`.
 
 ## Repository layout
 
@@ -41,10 +41,16 @@ experiments/
   results/               grids, selected configs, and results/report/ for the report
   results/archive/       LLM-feature results from commit 67e17d9 (not rerun)
 demo.py                  demo tool for the presentation
-report/                  report (.docx) and its build script
+report/                  the report (PDF)
+presentation/            recorded presentation and slides
 training_data_Part2.csv  the 174 labeled pairs
 local_environment/, demo_submission/   course starter packages (unchanged)
 ```
+
+The course starter packages (`local_environment/`, `demo_submission/`) are
+not included in the Brightspace ZIP. Without them, set up with
+`requirements.txt` (below); the `local_environment/` commands need the
+course's own package.
 
 ## Setup
 
@@ -64,6 +70,16 @@ embedding packages are not needed):
 uv venv --python 3.12 .part2-venv
 grep -v -i "karateclub\|pygsp\|python-louvain\|gensim\|smart-open" local_environment/requirements.txt > /tmp/req.txt
 VIRTUAL_ENV=.part2-venv uv pip install -r /tmp/req.txt matplotlib
+```
+
+or install everything the code, demo and experiments import with the
+`requirements.txt` next to this README (joblib, numpy, pandas, scikit-learn,
+SQLGlot, RapidFuzz, Levenshtein pinned to the grader's versions, plus
+matplotlib for the figure):
+
+```bash
+uv venv --python 3.12 .part2-venv
+VIRTUAL_ENV=.part2-venv uv pip install -r requirements.txt
 ```
 
 Below, `python` means the environment's interpreter:
@@ -107,8 +123,10 @@ python experiments/report_tables.py    # -> results/report/tables.md, rq*.csv, o
 python experiments/error_analysis.py   # -> results/report/errors.md (needs report_tables.py first)
 python experiments/manipulation.py     # -> results/report/manipulation.md
 python experiments/figures.py          # -> results/report/fig_pred_vs_true.png
-cd report && npm install && node build_report.js   # -> report/CS473_Project_Part2_Report.docx
 ```
+
+The report document itself was written from these outputs; only its PDF is
+included here.
 
 Test-set (Gradescope) numbers are copied into `report_tables.py` from the final
 submission's output; everything else is recomputed. CV numbers for Approach 6

@@ -2,3 +2,4 @@ node_modules/
 *.pdf
 page-*.jpg
 ~$*
+!CS473_Project_Part2_Report.pdf
