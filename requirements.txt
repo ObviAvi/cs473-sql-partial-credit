@@ -1,0 +1,12 @@
+# Everything the submission, demo and experiment scripts import, pinned to the
+# grader's supported environment (Python 3.12) where it pins them. For the full
+# course environment, local_environment/create_environment.py installs everything.
+joblib==1.5.3
+numpy==1.26.4
+pandas==2.2.3
+scikit-learn==1.6.1
+sqlglot==26.16.4
+rapidfuzz==3.13.0
+Levenshtein==0.27.1
+# Only for experiments/figures.py (not in the grader's environment)
+matplotlib==3.11.2
